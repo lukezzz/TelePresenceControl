@@ -8,6 +8,7 @@
 import Foundation
 import Combine
 import linphonesw
+import AppKit
 
 final class SipManager: ObservableObject {
     @Published var statusText: String = "Idle"
@@ -126,8 +127,9 @@ final class SipManager: ObservableObject {
             }
 
             let params = try core.createCallParams(call: nil)
-            // Step 7 先不启用视频，先跑通音频
-            params.videoEnabled = false
+            
+            params.audioEnabled = true
+            params.videoEnabled = true
 
             _ = try core.inviteAddressWithParams(addr: callee, params: params)
             statusText = "Calling \(callee.asString())"
@@ -148,6 +150,14 @@ final class SipManager: ObservableObject {
         } else {
             statusText = "No active call"
         }
+    }
+    
+    func remoteVideoNSView() -> NSView? {
+        core?.nativeVideoWindowId as? NSView
+    }
+
+    func localPreviewNSView() -> NSView? {
+        core?.nativePreviewWindowId as? NSView
     }
 }
 

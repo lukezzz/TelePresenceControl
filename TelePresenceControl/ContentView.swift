@@ -41,6 +41,30 @@ struct ContentView: View {
                 Button("Call") { sip.call(to: callee) }
                 Button("Hangup") { sip.hangup() }
             }
+            
+            Divider().padding(.vertical, 6)
+
+            HStack(spacing: 12) {
+                GroupBox("Remote Video") {
+                    if let v = sip.remoteVideoNSView() {
+                        LinphoneVideoView { v }
+                            .frame(width: 320, height: 240)
+                    } else {
+                        Text("No remote video view yet")
+                            .frame(width: 320, height: 240)
+                    }
+                }
+
+                GroupBox("Local Preview") {
+                    if let p = sip.localPreviewNSView() {
+                        LinphoneVideoView { p }
+                            .frame(width: 160, height: 120)
+                    } else {
+                        Text("No preview yet")
+                            .frame(width: 160, height: 120)
+                    }
+                }
+            }
         }
         .padding()
         .frame(width: 520, height: 320)
