@@ -1,0 +1,15 @@
+{
+  "originHash" : "c17fb6b5b7e293a4e3a0a1f4308ff41d13f9fa31d58ea8090e001a810cda85fe",
+  "pins" : [
+    {
+      "identity" : "linphone-sdk-swift-macos",
+      "kind" : "remoteSourceControl",
+      "location" : "https://gitlab.linphone.org/BC/public/linphone-sdk-swift-macos.git",
+      "state" : {
+        "revision" : "9b47b1ca309b97c3f66856f0bf4c2538388e0463",
+        "version" : "5.4.75"
+      }
+    }
+  ],
+  "version" : 3
+}
