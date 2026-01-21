@@ -52,6 +52,11 @@ final class SipManager: ObservableObject {
 
         statusText = "Core stopped"
     }
+    
+    func startCoreIfNeeded() {
+        guard core == nil else { return }
+        startCore()
+    }
 
     // MARK: - SIP Registration
 
