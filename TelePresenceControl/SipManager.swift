@@ -9,9 +9,62 @@ import Foundation
 import Combine
 import linphonesw
 import AppKit
+import SwiftUI
+
+enum UiState: Equatable {
+    case idle
+    case coreStarting
+    case coreStarted
+    case registering
+    case registered
+    case unregistered
+    case calling(String)
+    case ringing
+    case inCall
+    case ended
+    case error(String)
+}
 
 final class SipManager: ObservableObject {
     @Published var statusText: String = "Idle"
+    
+    @Published var uiState: UiState = .idle
+
+    var statusDisplayText: String {
+        switch uiState {
+        case .idle:
+            return String(localized: "status.idle")
+        case .coreStarting:
+            return String(localized: "status.core_starting")
+        case .coreStarted:
+            return String(localized: "status.core_started")
+        case .registering:
+            return String(localized: "status.registering")
+        case .registered:
+            return String(localized: "status.registered")
+        case .unregistered:
+            return String(localized: "status.unregistered")
+        case .calling(let who):
+            return String(format: String(localized: "status.calling_fmt"), who)
+        case .ringing:
+            return String(localized: "status.ringing")
+        case .inCall:
+            return String(localized: "status.in_call")
+        case .ended:
+            return String(localized: "status.ended")
+        case .error(let msg):
+            return String(format: String(localized: "status.error_fmt"), msg)
+        }
+    }
+    
+    @AppStorage("sip.domain") private var sipDomain: String = "10.101.1.130"
+    @AppStorage("sip.username") private var sipUsername: String = "1003"
+    @AppStorage("sip.password") private var sipPassword: String = "123123"
+    @AppStorage("sip.transport") private var sipTransport: String = "udp"
+    @AppStorage("sip.stun") private var sipStun: String = ""
+
+    @Published var isRegistered: Bool = false
+    private var account: Account?
 
     private var core: Core?
     private var iterateTimer: Timer?
@@ -20,6 +73,7 @@ final class SipManager: ObservableObject {
 
     func startCore() {
         statusText = "Starting Core..."
+        uiState = .coreStarting
 
         do {
             let factory = Factory.Instance
@@ -37,9 +91,11 @@ final class SipManager: ObservableObject {
             }
 
             statusText = "Core started"
+            uiState = .coreStarted
 
         } catch {
             statusText = "Core start failed: \(error)"
+            uiState = .error("\(error)")
         }
     }
 
@@ -67,6 +123,7 @@ final class SipManager: ObservableObject {
         }
 
         statusText = "Registering..."
+        uiState = .registering
 
         do {
             // 1. 添加 AuthInfo
@@ -100,10 +157,39 @@ final class SipManager: ObservableObject {
             let account = try core.createAccount(params: params)
             try core.addAccount(account: account)
             core.defaultAccount = account
-
+            self.account = account
+            
         } catch {
             statusText = "Register error: \(error)"
         }
+    }
+    
+    func toggleRegistration() {
+        if isRegistered {
+            unregister()
+        } else {
+            registerFromSettings()
+        }
+    }
+    
+    func registerFromSettings() {
+        registerSIP(domain: sipDomain,
+                    username: sipUsername,
+                    password: sipPassword,
+                    transport: sipTransport)
+    }
+    
+    func unregister() {
+        guard let core = core else { return }
+        guard let account = account else {
+            statusText = "No account"
+            return
+        }
+
+        core.removeAccount(account: account)
+        self.account = nil
+        self.isRegistered = false
+        statusText = "Unregistered"
     }
     
     // MARK: - Call Control
@@ -125,10 +211,7 @@ final class SipManager: ObservableObject {
             if sipUriOrNumber.contains("sip:") {
                 callee = try Factory.Instance.createAddress(addr: sipUriOrNumber)
             } else {
-                // 用你注册的 domain 拼出来
-                // 注意：这里用你的 FreeSWITCH 地址
-                let domain = "10.101.1.130"
-                callee = try Factory.Instance.createAddress(addr: "sip:\(sipUriOrNumber)@\(domain)")
+                callee = try Factory.Instance.createAddress(addr: "sip:\(sipUriOrNumber)@\(sipDomain)")
             }
 
             let params = try core.createCallParams(call: nil)
@@ -138,6 +221,7 @@ final class SipManager: ObservableObject {
 
             _ = try core.inviteAddressWithParams(addr: callee, params: params)
             statusText = "Calling \(callee.asString())"
+            uiState = .calling(sipUriOrNumber)
         } catch {
             statusText = "Call error: \(error)"
         }
@@ -149,6 +233,7 @@ final class SipManager: ObservableObject {
             do {
                 try call.terminate()
                 statusText = "Hangup"
+                uiState = .ended
             } catch {
                 statusText = "Hangup error: \(error)"
             }
@@ -180,6 +265,14 @@ extension SipManager: CoreDelegate {
                                            message: String) {
         DispatchQueue.main.async { [weak self] in
             self?.statusText = "RegState: \(state) — \(message)"
+            switch state {
+            case .Ok:
+                self?.isRegistered = true
+                self?.uiState = .registered
+            default:
+                self?.isRegistered = false
+                self?.uiState = .error(message)
+            }
         }
     }
 }

@@ -18,7 +18,7 @@ struct ContentView: View {
             Text("TelePresenceControl")
                 .font(.title2)
 
-            Text(sip.statusText)
+            Text(sip.statusDisplayText)
                 .multilineTextAlignment(.center)
                 .padding()
 
@@ -28,9 +28,9 @@ struct ContentView: View {
             }
             
             Divider().padding(.vertical)
-
-            Button("Register SIP") {
-                sip.registerSIP(domain: "10.101.1.130", username: "1003", password: "123123", transport: "udp")
+            
+            Button(sip.isRegistered ? "Unregister": "Register") {
+                sip.toggleRegistration()
             }
             
             Divider().padding(.vertical, 6)
